@@ -37,7 +37,7 @@ struct LoopView: View {
                 Text("i").font(.system(size: 10, design: .rounded)).offset(y: 0.35)
                 Text("APS").font(.system(size: 12, design: .rounded))
             }
-            .foregroundStyle(.secondary.opacity(0.7))
+            .foregroundStyle(BGTPPalette.champagne)
             .carvingOrRelief(carve: colorScheme == .light)
 
             LoopEllipse(stroke: color(manualTempBasal: manualTempBasal, lastLoopDate: lastLoopDate))

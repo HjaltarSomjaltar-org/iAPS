@@ -99,7 +99,7 @@ struct CurrentGlucoseView: View {
                             ""
 
                     glucoseText(string).asAny()
-                        .background { glucoseDrop }
+                        .background { glucoseDrop.opacity(0.30) }
                         .contentTransition(.numericText())
                         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: recent.glucose)
                     let minutesAgo = timerDate.timeIntervalSince(recent.dateString) / 60
@@ -159,7 +159,7 @@ struct CurrentGlucoseView: View {
             let offset: CGFloat = -7
 
             Text(string)
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(appUIState.glucoseAlarm != nil ? Color.loopRed : alwaysUseColors ? bgtpGlucoseColor : BGTPPalette.champagne)
                 .offset(x: offset, y: 10)
         }
         .dynamicTypeSize(DynamicTypeSize.medium ... DynamicTypeSize.large)
@@ -221,11 +221,11 @@ struct CurrentGlucoseView: View {
                 }
                 .tracking(-1)
                 .offset(x: -2, y: 14)
-                .foregroundColor(alwaysUseColors ? colorOfGlucose : appUIState.glucoseAlarm == nil ? .primary : .loopRed)
+                .foregroundColor(appUIState.glucoseAlarm != nil ? .loopRed : alwaysUseColors ? bgtpGlucoseColor : BGTPPalette.champagne)
             } else {
                 Text(string)
                     .font(.glucoseFontMdDl.width(.condensed)) // .tracking(-2)
-                    .foregroundColor(alwaysUseColors ? colorOfGlucose : appUIState.glucoseAlarm == nil ? .primary : .loopRed)
+                    .foregroundColor(appUIState.glucoseAlarm != nil ? .loopRed : alwaysUseColors ? bgtpGlucoseColor : BGTPPalette.champagne)
                     .offset(x: string.count > 2 ? -1 : -1, y: 16)
             }
         }
@@ -241,6 +241,12 @@ struct CurrentGlucoseView: View {
             .animation(.bouncy(duration: 1, extraBounce: 0.2), value: degree)
             .offset(x: adjust.x, y: adjust.y)
             .shadow(radius: 3, x: shadowDirection.x, y: shadowDirection.y)
+    }
+
+    private var bgtpGlucoseColor: Color {
+        guard let recentGlucose else { return BGTPPalette.silver }
+        if timerDate.timeIntervalSince(recentGlucose.dateString) > 15 * 60 { return BGTPPalette.silver }
+        return BGTPPalette.glucose(Double(recentGlucose.glucose))
     }
 
     private var colorOfGlucose: Color {
@@ -396,7 +402,7 @@ struct HomeCGMView: View {
     private func ring(age: TimeInterval, remaining: TimeInterval) -> some View {
         let colour = colorScheme == .light ? Color.black : Color.white
         let lineColour: Color = remaining <= Self.secondsOfDay ? Color.red.opacity(0.9) :
-            remaining <= Self.secondsOfDay * 2 ? Color.orange : Color.white
+            remaining <= Self.secondsOfDay * 2 ? Color.orange : BGTPPalette.champagne
         let shown = displayExpiration ? remaining : age
         let formatter = shown < Self.secondsOfDay ? Self.remainingTimeFormatter : Self.remainingTimeFormatterDays
 

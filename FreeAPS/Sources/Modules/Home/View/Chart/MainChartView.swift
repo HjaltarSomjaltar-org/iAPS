@@ -642,13 +642,15 @@ struct MainChartCanvas: View {
     }
 
     private var glucoseView: some View {
-        Path { path in
-            for rect in geom.glucoseDots {
-                if let glucose = rect.glucose, glucose >= geom.glucoseBands.low, glucose <= geom.glucoseBands.high {
-                    path.addEllipse(in: rect.rect)
+        Canvas { context, _ in
+            for point in geom.glucoseDots {
+                if let glucose = point.glucose, glucose >= geom.glucoseBands.low, glucose <= geom.glucoseBands.high {
+                    context.fill(Path(ellipseIn: point.rect), with: .color(BGTPPalette.glucose(Double(glucose))))
                 }
             }
-        }.fill(Color(.darkGreen))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var highGlucoseView: some View {

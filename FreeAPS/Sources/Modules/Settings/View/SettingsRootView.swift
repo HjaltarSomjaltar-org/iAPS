@@ -35,6 +35,7 @@ extension Settings {
             Form {
                 Section {
                     Toggle("Closed loop", isOn: $state.closedLoop)
+                        .tint(.green)
                 }
                 header: {
                     VStack(alignment: .leading) {
@@ -288,6 +289,10 @@ extension Settings {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(BGTPPalette.background)
+            .tint(BGTPPalette.champagne)
+            .preferredColorScheme(.dark)
             .sheet(isPresented: $showShareSheet) {
                 ShareSheet(activityItems: state.logItems())
             }

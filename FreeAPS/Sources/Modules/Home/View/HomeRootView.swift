@@ -272,10 +272,12 @@ extension Home {
             let ratio2 = 2.0
             let availableHeight = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
 
-            return addColouredBackground().shadow(radius: 3, y: 3)
+            return BGTPPlate(strong: true).shadow(radius: 2, y: 2)
                 .overlay {
                     mainChart
+                        .padding(.horizontal, 4)
                 }
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: availableHeight / (fontSize < .extraExtraLarge ? ratio : ratio2) - boostRowHeight)
         }
@@ -322,7 +324,7 @@ extension Home {
                     TestTube(
                         opacity: opacity,
                         amount: fill,
-                        colourOfSubstance: substance < 0 ? .red : .insulin,
+                        colourOfSubstance: BGTPPalette.iob(substance),
                         materialOpacity: materialOpacity
                     )
                     .frame(width: 12, height: 38)
@@ -331,7 +333,7 @@ extension Home {
                         if let iob = appUIState.latestIOB {
                             Text(
                                 Self.iobFormatter.string(from: iob as NSNumber) ?? "0"
-                            ).font(.statusFont).bold()
+                            ).font(.statusFont).bold().foregroundStyle(BGTPPalette.iob(Double(iob)))
                         } else {
                             Text("?").font(.statusFont).bold()
                         }
@@ -354,10 +356,10 @@ extension Home {
                 )
                 // here, not in its body: its @ScaledMetric sizes read the size where it is created
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .background { addBackground() }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .background { BGTPPlate() }
+                .clipShape(BGTPBevel(cut: 8))
                 // the card lifted with its background, its shape
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 15))
+                .contentShape(.contextMenuPreview, BGTPBevel(cut: 8))
                 .contextMenu {
                     HomeStatsRangeMenu(
                         range: state.homeStatsRange,
@@ -375,7 +377,7 @@ extension Home {
 
         /// With Boost dosing, Boost's strip is its second row.
         var infoPanelView: some View {
-            addBackground()
+            BGTPPlate()
                 .frame(height: 30 + boostRowHeight)
                 .overlay {
                     VStack(spacing: 0) {
@@ -388,7 +390,7 @@ extension Home {
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .clipShape(BGTPBevel(cut: 8))
                 .addShadows()
                 .padding(.horizontal, 10)
         }
@@ -414,10 +416,10 @@ extension Home {
                 .equatable()
                 // here, not in its body: its @ScaledMetric sizes read the size where it is created
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .background { addBackground() }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .background { BGTPPlate() }
+                .clipShape(BGTPBevel(cut: 8))
                 // the card lifted with its background, its shape
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 15))
+                .contentShape(.contextMenuPreview, BGTPBevel(cut: 8))
                 .contextMenu {
                     HomeOnBoardMenu(
                         showGlucose: state.homeOnBoardGlucose,
@@ -443,8 +445,8 @@ extension Home {
                 .equatable()
                 // here, not in its body: its @ScaledMetric size reads the size where it is created
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .background { addBackground() }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .background { BGTPPlate() }
+                .clipShape(BGTPBevel(cut: 8))
                 .addShadows()
                 .padding(.horizontal, 10)
             }
@@ -467,8 +469,8 @@ extension Home {
                 .equatable()
                 // here, not in its body: its @ScaledMetric sizes read the size where it is created
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .background { addBackground() }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .background { BGTPPlate() }
+                .clipShape(BGTPBevel(cut: 8))
                 .addShadows()
                 .padding(.horizontal, 10)
             }
@@ -485,8 +487,8 @@ extension Home {
                 .equatable()
                 // here, not in its body: its @ScaledMetric size reads the size where it is created
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .background { addBackground() }
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .background { BGTPPlate() }
+                .clipShape(BGTPBevel(cut: 8))
                 .addShadows()
                 .padding(.horizontal, 10)
             }
@@ -558,7 +560,7 @@ extension Home {
 
         @ViewBuilder private func headerView(_ geo: GeometryProxy) -> some View {
             let height: CGFloat = 210 + boostRowHeight
-            addHeaderBackground()
+            BGTPPalette.background
                 .frame(
                     height: fontSize < .extraExtraLarge ? height + geo.safeAreaInsets.top : height + 10 + geo
                         .safeAreaInsets.top
@@ -592,6 +594,8 @@ extension Home {
                                 .padding(20)
                                 .offset(x: -5, y: isIphoneDuoScreen(for: geo) ? 5 : -5)
                         }
+                        .background { BGTPPlate(strong: true) }
+                        .padding(.horizontal, 8)
 
                         infoPanelView
 
@@ -619,7 +623,7 @@ extension Home {
                 }
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.primary)
+            .foregroundStyle(BGTPPalette.champagne)
             .font(.timeSettingFont)
             .padding(.vertical, 15)
             .background(TimeEllipse(characters: hourLabel.count))
@@ -739,11 +743,7 @@ extension Home {
             GeometryReader { geo in
                 actionBarLayout(
                     for: mainContent(geo)
-                        .background(
-                            colorScheme == .light ?
-                                IAPSconfig.homeViewBackgroundLight :
-                                IAPSconfig.homeViewBackgrundDark
-                        )
+                        .background(BGTPPalette.background)
                         .ignoresSafeArea(edges: .top)
                         .overlay {
                             BolusProgressOverlay(
@@ -760,6 +760,7 @@ extension Home {
                     }
                 }
             }
+            .preferredColorScheme(.dark)
             .onAppear {
                 checkBuildExpiration()
                 // After the expiration check, so the chained alert binding below sees it first.
@@ -955,7 +956,7 @@ extension Home {
             .buttonStyle(.borderless)
             .padding(.horizontal, 8)
             .padding(.vertical, 10)
-            .background(.bar, in: RoundedRectangle(cornerRadius: 16))
+            .background { BGTPPlate() }
         }
 
         private func bottomActionBar(isOverride: Bool, isTarget: Bool) -> some View {
@@ -965,7 +966,7 @@ extension Home {
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
             .padding(5)
-            .modifier(BottomActionBarBackground(glass: state.glassButtonBar, colorScheme: colorScheme))
+            .background { BGTPPlate() }
             .opacity(shouldHideBottomBar ? 0 : 1)
             .allowsHitTesting(!shouldHideBottomBar)
             .accessibilityHidden(shouldHideBottomBar)
@@ -1042,7 +1043,7 @@ extension Home {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 22, height: 22)
-                    .foregroundStyle(usesBottomBar ? Color.insulin : Color.primary)
+                    .foregroundStyle(BGTPPalette.champagne)
             }
         }
 
@@ -1103,7 +1104,7 @@ extension Home {
 
         /// Custom tabBar symbols. active: Bool indicating activated button.
         private func tabBarSymbol(_ systemName: String, color: Color, active: Bool = false) -> some View {
-            let symbolColor: Color = usesBottomBar ? color : .primary
+            let symbolColor: Color = active ? color : BGTPPalette.champagne
             return Image(systemName: systemName)
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
@@ -1329,7 +1330,7 @@ private struct TempBasalView: View {
                 // the scheduled rate is the profile's value, not one the pump confirmed: it is shown apart from a running temp
                 Text(basalString)
                     .font(.statusFont).bold()
-                    .foregroundColor(runningTempRate != nil ? .insulin : .secondary)
+                    .foregroundColor(runningTempRate.map { BGTPPalette.tbr(Double($0)) } ?? .secondary)
             }
         }
     }
