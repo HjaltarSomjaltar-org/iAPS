@@ -39,6 +39,9 @@ extension WatchConfig {
                         }
                         .onDelete(perform: onDelete)
                     }
+                    Text("iAPS Boost BGTP · Fenix 7")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Button("Add devices") {
                         state.selectGarminDevices()
                     }

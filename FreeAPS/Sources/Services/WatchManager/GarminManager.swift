@@ -8,9 +8,16 @@ import Swinject
     func updateListDevices(devices: [CodableDevice])
     var devices: [CodableDevice] { get }
     func sendState(_ data: Data)
+    func sendBGTPState(_ data: Data)
+    func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?)
 
     var stateRequest: (@Sendable() async -> Data)? { get }
     func setStateRequest(_ req: (@Sendable() async -> Data)?)
+}
+
+extension GarminManager {
+    func sendBGTPState(_ data: Data) {}
+    func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?) {}
 }
 
 extension Notification.Name {
@@ -22,6 +29,7 @@ final class BaseGarminManager: NSObject, GarminManager {
     private enum Config {
         static let watchfaceUUID = UUID(uuidString: "EC3420F6-027D-49B3-B45F-D81D6D3ED90A")
         static let watchdataUUID = UUID(uuidString: "71CF0982-CA41-42A5-8441-EA81D36056C3")
+        static let bgtpUUID = UUID(uuidString: "D9303D24-D79F-4620-B827-1A27138950B4")
     }
 
     private let connectIQ = ConnectIQ.sharedInstance()
@@ -33,6 +41,12 @@ final class BaseGarminManager: NSObject, GarminManager {
     @Persisted(key: "BaseGarminManager.persistedDevices") private var persistedDevices: [CodableDevice] = []
 
     private var watchfaces: [IQApp] = []
+    private var bgtpWatchfaces: [IQApp] = []
+    private var bgtpStateRequest: (@Sendable() async -> Data)?
+
+    func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?) {
+        bgtpStateRequest = req
+    }
 
     private(set) var stateRequest: (@Sendable() async -> Data)?
 
@@ -41,11 +55,13 @@ final class BaseGarminManager: NSObject, GarminManager {
     }
 
     private let stateSubject = PassthroughSubject<NSDictionary, Never>()
+    private let bgtpStateSubject = PassthroughSubject<NSDictionary, Never>()
 
     private var devicesRaw: [IQDevice] = [] {
         didSet {
             persistedDevices = devicesRaw.map(CodableDevice.init)
             watchfaces = []
+            bgtpWatchfaces = []
             devicesRaw.forEach { device in
                 connectIQ?.register(forDeviceEvents: device, delegate: self)
                 let watchfaceApp = IQApp(
@@ -61,6 +77,10 @@ final class BaseGarminManager: NSObject, GarminManager {
                 watchfaces.append(watchfaceApp!)
                 watchfaces.append(watchDataFieldApp!)
                 connectIQ?.register(forAppMessages: watchfaceApp, delegate: self)
+                if let bgtp = IQApp(uuid: Config.bgtpUUID, store: UUID(), device: device) {
+                    bgtpWatchfaces.append(bgtp)
+                    connectIQ?.register(forAppMessages: bgtp, delegate: self)
+                }
             }
         }
     }
@@ -106,12 +126,12 @@ final class BaseGarminManager: NSObject, GarminManager {
     }
 
     private func subscribeState() {
-        func sendToWatchface(state: NSDictionary) {
+        func sendToWatchface(state: NSDictionary, apps: [IQApp]) {
             let connectIQ = self.connectIQ
             // NSDictionary is non-Sendable Foundation type;
             // if ConnectIQ delivers these callbacks on main and doesn't share `state` concurrently, capturing it into the @Sendable callback is safe.
             nonisolated(unsafe) let state = state
-            watchfaces.forEach { app in
+            apps.forEach { app in
                 connectIQ?.getAppStatus(app) { status in
                     guard status?.isInstalled ?? false else {
                         debug(.service, "Garmin: watchface app not installed")
@@ -135,7 +155,14 @@ final class BaseGarminManager: NSObject, GarminManager {
         stateSubject
             .throttle(for: .seconds(10), scheduler: DispatchQueue.main, latest: true)
             .sink { state in
-                sendToWatchface(state: state)
+                sendToWatchface(state: state, apps: self.watchfaces)
+            }
+            .store(in: lifetime)
+
+        bgtpStateSubject
+            .throttle(for: .seconds(10), scheduler: DispatchQueue.main, latest: true)
+            .sink { state in
+                sendToWatchface(state: state, apps: self.bgtpWatchfaces)
             }
             .store(in: lifetime)
     }
@@ -186,6 +213,11 @@ final class BaseGarminManager: NSObject, GarminManager {
         }
         stateSubject.send(object)
     }
+
+    func sendBGTPState(_ data: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? NSDictionary else { return }
+        bgtpStateSubject.send(object)
+    }
 }
 
 extension BaseGarminManager: IQUIOverrideDelegate {
@@ -230,8 +262,11 @@ extension BaseGarminManager: IQAppMessageDelegate {
     nonisolated func receivedMessage(_ message: Any, from app: IQApp) {
         debug(.service, "got message: \(message) from app: \(app.uuid!)")
         if message as? String == "status" {
+            let appID = app.uuid
             Task { @MainActor in
-                if let watchState = await stateRequest?() {
+                if appID == Config.bgtpUUID {
+                    if let data = await bgtpStateRequest?() { sendBGTPState(data) }
+                } else if let watchState = await stateRequest?() {
                     sendState(watchState)
                 }
             }

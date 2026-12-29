@@ -1,3 +1,4 @@
+import BoostIAPS
 import Foundation
 import Swinject
 import WatchConnectivity
@@ -14,6 +15,7 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
     private var state = WatchState()
 
     private var cachedStateData = Data()
+    private var cachedBGTPData = Data()
 
     private let settingsManager: SettingsManager
     private let apsManager: APSManager
@@ -107,14 +109,21 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
         observe(appCoordinator.loopCompleted) { me, _ in
             await me.configureState()
         }
-//        observe(appCoordinator.pumpStatus) { me, pumpStatus in
-//            // TODO:
-//        }
+        // Refresh the display-only Garmin payload when the pump or Boost report changes.
+        observe(appCoordinator.pumpStatus.dropFirst()) { me, _ in
+            await me.configureState()
+        }
+        observe(appCoordinator.boostHome.dropFirst()) { me, _ in
+            await me.configureState()
+        }
 
         await garmin.setStateRequest({ [weak self] in
             await self?.cachedStateData ?? Data()
         })
 
+        await garmin.setBGTPStateRequest({ [weak self] in
+            await self?.cachedBGTPData ?? Data()
+        })
         await configureState()
     }
 
@@ -253,8 +262,79 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
 
         // cache the serialized state to be used by `garmin.stateRequet`
         self.cachedStateData = (try? JSONEncoder().encode(state)) ?? Data()
+        self.cachedBGTPData = await makeBGTPState(readings: readings)
 
         await self.sendState()
+    }
+
+    // Separate read-only wire format; never used by dosing or the existing Garmin / Apple Watch apps.
+    private func makeBGTPState(readings: [ReadingsSnapshot]) async -> Data {
+        let now = Date()
+        let outcome = appCoordinator.latestLoopOutcome.value
+        let suggestion = outcome?.suggestion
+        let pump = appCoordinator.pumpStatus.value
+        let home = appCoordinator.boostHome.value
+        let concentration = await coreDataStorage.insulinConcentration().concentration
+        let activeTemp = pump.flatMap { status -> TempBasalDisplay? in
+            guard !status.isSuspended, !status.deliveryIsUncertain, !status.isInoperable,
+                  concentration.isFinite, concentration > 0,
+                  let temp = status.tempBasal, temp.endDate > now else { return nil }
+            return temp.adjustedForConcentration(concentration)
+        }
+
+        let loop: String
+        if pump?.isSuspended == true { loop = "SUSPENDED" }
+        else if pump?.deliveryIsUncertain == true || pump?.isInoperable == true { loop = "ERROR" }
+        else if let outcome {
+            switch outcome {
+            case .enacted: loop = "CLOSED"
+            case .suggested: loop = "OPEN"
+            case .enactFailed, .failed: loop = "ERROR"
+            }
+        } else { loop = "UNKNOWN" }
+
+        let strip = BoostHourStrip.make(home, pumpHistory: [], now: now)
+        let record = strip?.latest
+        let matched = record.flatMap { r -> BoostDecisionRecord? in
+            guard let outcome, abs(r.date.timeIntervalSince(outcome.timestamp)) <= 120 else { return nil }
+            return r
+        }
+        let currentBoost = strip.flatMap { $0.stale || matched == nil ? nil : $0 }
+        // A decision is not confirmation of insulin delivery. Keep its description explicitly a plan.
+        let phase = currentBoost.map { $0.now.category == .acting ? "Plan " + $0.now.value : $0.now.value }
+        let tone = currentBoost.map { strip -> String in
+            switch strip.now.category {
+            case .acting: return "raised"
+            case .limited, .problem: return "limited"
+            default: return "neutral"
+            }
+        }
+        let tick = appCoordinator.iobTicks.value?.first
+        let freshTick = tick.flatMap { tick -> Decimal? in
+            guard let time = tick.time, abs(now.timeIntervalSince(time)) <= 20 * 60 else { return nil }
+            return tick.iob
+        }
+        let rawISF = matched.flatMap { suggestion != nil && $0.mode == .dosing && $0.error == nil ? $0.isf : nil }
+            ?? (suggestion?.isf ?? suggestion?.iaps?.isf).map { Double($0) }
+        let packet = BGTPGarminPacket(
+            date: BGTPGarminPacket.milliseconds(outcome?.timestamp),
+            glucoseDate: BGTPGarminPacket.milliseconds(readings.first?.date),
+            sgv: readings.first.map { Int($0.glucose) },
+            delta: readings.count >= 2 ? Int(readings[0].glucose) - Int(readings[1].glucose) : nil,
+            direction: convertTrendToDirectionText(trend: readings.first?.direction ?? ""),
+            units_hint: settings.units == .mmolL ? "mmol" : "mgdl",
+            iob: (freshTick ?? suggestion?.iob).map { Double($0) },
+            tbr: activeTemp.map { Double($0.rate) },
+            tbrUntil: BGTPGarminPacket.milliseconds(activeTemp?.endDate),
+            isf: rawISF,
+            loop: loop,
+            boostEnabled: home.enabled,
+            boostPhase: phase,
+            boostDose: currentBoost?.now.shortCaption,
+            boostDoseTone: tone,
+            boostDate: BGTPGarminPacket.milliseconds(currentBoost?.latest?.date)
+        )
+        return (try? JSONEncoder().encode(packet)) ?? Data()
     }
 
     private func getDeltaBG(_ glucose: [ReadingsSnapshot]) -> Decimal? {
@@ -274,6 +354,7 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
         guard !data.isEmpty else { return }
 
         await garmin.sendState(data)
+        if !cachedBGTPData.isEmpty { await garmin.sendBGTPState(cachedBGTPData) }
 
         guard session.isReachable else { return }
         session.sendMessageData(data, replyHandler: nil) { error in
@@ -641,5 +722,32 @@ extension WatchSessionDelegate: WCSessionDelegate {
         Task {
             await manager.sendState()
         }
+    }
+}
+
+
+/// Dedicated display payload for iAPS BGTP. Raw glucose and ISF are always mg/dL; dates are Unix milliseconds.
+private struct BGTPGarminPacket: Encodable {
+    let source = "iaps-bgtp-v1"
+    let date: UInt64?
+    let glucoseDate: UInt64?
+    let sgv: Int?
+    let delta: Int?
+    let direction: String
+    let units_hint: String
+    let iob: Double?
+    let tbr: Double?
+    let tbrUntil: UInt64?
+    let isf: Double?
+    let loop: String
+    let boostEnabled: Bool
+    let boostPhase: String?
+    let boostDose: String?
+    let boostDoseTone: String?
+    let boostDate: UInt64?
+
+    static func milliseconds(_ date: Date?) -> UInt64? {
+        guard let seconds = date?.timeIntervalSince1970, seconds.isFinite, seconds > 0 else { return nil }
+        return UInt64(seconds * 1000)
     }
 }
