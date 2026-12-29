@@ -267,6 +267,20 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
         await self.sendState()
     }
 
+    private func bgtpDirection(_ direction: String?) -> String {
+        guard let direction else { return "NOT COMPUTABLE" }
+        // Some persisted readings use the Nightscout direction name rather than a glyph.
+        switch direction {
+        case "TripleUp", "DoubleUp", "SingleUp", "FortyFiveUp", "Flat",
+             "FortyFiveDown", "SingleDown", "DoubleDown", "TripleDown":
+            return direction
+        case "↗", "↗︎": return "FortyFiveUp"
+        case "↘", "↘︎": return "FortyFiveDown"
+        case "→", "→︎": return "Flat"
+        default: return convertTrendToDirectionText(trend: direction)
+        }
+    }
+
     // Separate read-only wire format; never used by dosing or the existing Garmin / Apple Watch apps.
     private func makeBGTPState(readings: [ReadingsSnapshot]) async -> Data {
         let now = Date()
@@ -321,7 +335,7 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
             glucoseDate: BGTPGarminPacket.milliseconds(readings.first?.date),
             sgv: readings.first.map { Int($0.glucose) },
             delta: readings.count >= 2 ? Int(readings[0].glucose) - Int(readings[1].glucose) : nil,
-            direction: convertTrendToDirectionText(trend: readings.first?.direction ?? ""),
+            direction: bgtpDirection(readings.first?.direction),
             units_hint: settings.units == .mmolL ? "mmol" : "mgdl",
             iob: (freshTick ?? suggestion?.iob).map { Double($0) },
             tbr: activeTemp.map { Double($0.rate) },

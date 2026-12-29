@@ -15,7 +15,7 @@ assert app is not None
 assert app.attrib["id"] == "c87388c1f2c74b3baec0ed1d11af74de"
 # Private BGTP beta has its own identity, accepted by the paired BGTP iAPS app.
 app.attrib["id"] = "d9303d24d79f4620b8271a27138950b4"
-app.attrib["version"] = "1.0.0"
+app.attrib["version"] = "1.0.1"
 # Only the requested device. Keep the new BGTP UUID stable.
 products = app.find("iq:products", ns)
 assert products is not None
@@ -47,7 +47,7 @@ replace_once(data, '        return ((nowMs - s) / 60000).toNumber();\n    }\n\n 
     '        if (s > nowMs) { return -1; }\n        return ((nowMs - s) / 60000).toNumber();\n    }\n\n    // ── BG colour')
 strings = root / "resources/strings/strings.xml"
 s = strings.read_text()
-s, n = re.subn(r'(<string\s+id="AppName">)[^<]*(</string>)', r'\g<1>iAPS Boost BGTP\2', s)
+s, n = re.subn(r'(<string\s+id="AppName">)[^<]*(</string>)', r'\g<1>iAPS Boost Polar\2', s)
 assert n == 1
 strings.write_text(s)
 print("Prepared fenix7 face; assigned BGTP private beta UUID; iAPS-only display connection.")
@@ -56,15 +56,13 @@ print("Prepared fenix7 face; assigned BGTP private beta UUID; iAPS-only display 
 properties = root / "resources/properties.xml"
 s = properties.read_text()
 assert "</properties>" in s
-properties.write_text(s.replace("</properties>", '    <property id="bgtpFontColor" type="number">16777130</property>\n</properties>'))
+properties.write_text(s.replace("</properties>", '    <property id="bgtpFontColor" type="number">16777215</property>\n</properties>'))
 settings = root / "resources/settings/settings.xml"
 settings.write_text("""<settings>
     <setting propertyKey="@Properties.bgtpFontColor" title="@Strings.BgtpFontColor">
         <settingConfig type="list">
-            <listEntry value="16777130">@Strings.BgtpChampagne</listEntry>
             <listEntry value="16777215">@Strings.BgtpWhite</listEntry>
             <listEntry value="11184810">@Strings.BgtpSilver</listEntry>
-            <listEntry value="16755285">@Strings.BgtpGold</listEntry>
             <listEntry value="11206655">@Strings.BgtpIce</listEntry>
         </settingConfig>
     </setting>
@@ -72,9 +70,7 @@ settings.write_text("""<settings>
 """)
 s = strings.read_text()
 strings.write_text(s.replace("</strings>", """    <string id="BgtpFontColor">Font color</string>
-    <string id="BgtpChampagne">Champagne</string>
     <string id="BgtpWhite">White</string>
     <string id="BgtpSilver">Silver</string>
-    <string id="BgtpGold">Gold</string>
     <string id="BgtpIce">Ice blue</string>
 </strings>"""))

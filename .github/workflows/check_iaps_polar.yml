@@ -1,0 +1,36 @@
+name: Check iAPS Polar integration
+on:
+  push:
+    branches: [feature/boost-bgtp]
+    paths:
+      - 'FreeAPS/Sources/Services/WatchManager/**'
+      - 'FreeAPS/Sources/Modules/WatchConfig/**'
+      - 'GarminIAPSBGTP/**'
+      - '.github/workflows/check_iaps_polar.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    # Same Xcode selection as the repository's normal build, but no signing or TestFlight upload.
+    runs-on: ${{ (vars.USE_XCODE_26 == 'true' || vars.USE_XCODE_26 == '1' || vars.USE_XCODE_26 == 'yes') && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Choose Xcode
+        env:
+          USE_XCODE_26: ${{ vars.USE_XCODE_26 }}
+        run: |
+          set -euo pipefail
+          case "${USE_XCODE_26:-}" in true|1|yes) major=26 ;; *) major=27 ;; esac
+          xcode=$( { for app in /Applications/Xcode_${major}.[0-9]*.app; do readlink -f "$app"; done; } | grep -viE 'beta|Release_Candidate' | sort -uV | tail -1 || true )
+          test -n "$xcode"
+          sudo xcode-select --switch "$xcode/Contents/Developer"
+          xcodebuild -version
+      - name: Compile app without signing or distribution
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace FreeAPS.xcworkspace -scheme FreeAPSWorkspace -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build

@@ -1,5 +1,5 @@
-name: Build iAPS BGTP Garmin Fenix 7
-run-name: iAPS BGTP Garmin Fenix 7 (${{ github.sha }})
+name: Build iAPS Polar Garmin Fenix 7
+run-name: iAPS Polar Garmin Fenix 7 (${{ github.sha }})
 on:
   push:
     branches: [feature/boost-bgtp]
@@ -58,25 +58,25 @@ jobs:
           fi
           mkdir -p "$GITHUB_WORKSPACE/garmin-output"
           cd boost-base
-          monkeyc -f monkey-trio.jungle -d fenix7 -o "$GITHUB_WORKSPACE/garmin-output/iAPS-BGTP-Fenix7.prg" -y "$key" -l 0 -w
-          monkeyc -e -f monkey-trio.jungle -o "$GITHUB_WORKSPACE/garmin-output/iAPS-BGTP-Fenix7.iq" -y "$key" -l 0 -w
-          test -s "$GITHUB_WORKSPACE/garmin-output/iAPS-BGTP-Fenix7.prg"
-          test -s "$GITHUB_WORKSPACE/garmin-output/iAPS-BGTP-Fenix7.iq"
+          monkeyc -f monkey-trio.jungle -d fenix7 -o "$GITHUB_WORKSPACE/garmin-output/iAPS-Polar-Fenix7.prg" -y "$key" -l 0 -w
+          monkeyc -e -f monkey-trio.jungle -o "$GITHUB_WORKSPACE/garmin-output/iAPS-Polar-Fenix7.iq" -y "$key" -l 0 -w
+          test -s "$GITHUB_WORKSPACE/garmin-output/iAPS-Polar-Fenix7.prg"
+          test -s "$GITHUB_WORKSPACE/garmin-output/iAPS-Polar-Fenix7.iq"
       - name: Upload signed installable artifacts
         if: steps.compile.outputs.release == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: iAPS-BGTP-Fenix7
+          name: iAPS-Polar-Fenix7
           path: |
-            garmin-output/iAPS-BGTP-Fenix7.prg
-            garmin-output/iAPS-BGTP-Fenix7.iq
+            garmin-output/iAPS-Polar-Fenix7.prg
+            garmin-output/iAPS-Polar-Fenix7.iq
           if-no-files-found: error
       - name: Upload CI-only artifacts (not for Store upload)
         if: steps.compile.outputs.release == 'false'
         uses: actions/upload-artifact@v4
         with:
-          name: iAPS-BGTP-Fenix7-CI-only
+          name: iAPS-Polar-Fenix7-CI-only
           path: |
-            garmin-output/iAPS-BGTP-Fenix7.prg
-            garmin-output/iAPS-BGTP-Fenix7.iq
+            garmin-output/iAPS-Polar-Fenix7.prg
+            garmin-output/iAPS-Polar-Fenix7.iq
           if-no-files-found: error
