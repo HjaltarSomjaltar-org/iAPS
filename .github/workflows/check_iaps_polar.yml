@@ -11,6 +11,26 @@ on:
 permissions:
   contents: read
 jobs:
+  activity-packet-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validate Polar activity packet decoder
+        run: |
+          set -euo pipefail
+          swift --version
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          source = Path('FreeAPS/Sources/Services/WatchManager/GarminManager.swift').read_text()
+          parser = source.split('// MARK: - Polar activity transport (display diagnostics only)', 1)[1].split('// END Polar activity transport', 1)[0]
+          test = Path('GarminIAPSBGTP/verify_activity.swift').read_text()
+          Path(os.environ['RUNNER_TEMP'], 'polar-activity-tests.swift').write_text('import Foundation\nimport CoreFoundation\n' + parser + '\n' + test)
+          PY
+          swift "$RUNNER_TEMP/polar-activity-tests.swift"
   compile:
     # Same Xcode selection as the repository's normal build, but no signing or TestFlight upload.
     runs-on: ${{ (vars.USE_XCODE_26 == 'true' || vars.USE_XCODE_26 == '1' || vars.USE_XCODE_26 == 'yes') && 'macos-26' || 'xcode-27' }}

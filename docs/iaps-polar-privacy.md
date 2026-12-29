@@ -1,7 +1,7 @@
 # iAPS Boost – Polar Instrument: Privacy Policy
 
 Effective: December 29, 2026  
-Applies to: iAPS Boost Polar private beta, version 1.0.1, for Garmin Fenix 7.
+Applies to: iAPS Boost Polar private beta, versions 1.0.1 and 1.0.2, for Garmin Fenix 7.
 
 ## Scope and purpose
 
@@ -11,7 +11,7 @@ This policy covers the Polar Garmin watch face, not the separate iAPS phone app,
 
 The watch face receives the following information from the compatible iAPS phone app through Garmin Connect IQ phone-to-watch messaging: glucose value, trend, delta and timestamps; insulin on board, temporary basal rate and expiry, insulin sensitivity factor, loop status and timestamp, Boost status and decision text, and display units. It reads heart rate, daily step count, battery level, and the time and date from the watch for display.
 
-This information is used to render the watch face and indicate the freshness of the information. Recent values and display preferences may be stored locally in the watch application's storage so they can be displayed between updates. The watch face sends a read-only status request to the paired phone to request refreshed data. It does not send its heart rate or step readings to the iAPS dosing algorithm and cannot command insulin delivery.
+This information is used to render the watch face and indicate the freshness of the information. Recent values and display preferences may be stored locally in the watch application's storage so they can be displayed between updates. Version 1.0.1 sends a read-only status request to the paired phone. Version 1.0.2 sends its cumulative daily steps, recent heart-rate samples and timestamps to the selected paired iAPS phone app; this also requests refreshed display data. iAPS holds the latest validated activity packet per selected device in memory for connection diagnostics, not dosing. The activity packet is not written to persistent storage by this integration; stale packets are not displayed as current. Neither version can command insulin delivery.
 
 ## Sharing and retention
 

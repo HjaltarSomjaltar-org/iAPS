@@ -2,14 +2,40 @@ import Toybox.Lang;
 using Toybox.System;
 using Toybox.Background;
 using Toybox.Communications;
+using Toybox.Time;
+using Toybox.ActivityMonitor;
 
-// Only iAPS sends data to this separate app UUID. Status request is read-only.
+// Separate iAPS UUID: activity telemetry also requests a fresh display-only status.
 (:background)
 class BgService extends System.ServiceDelegate {
     function initialize() { ServiceDelegate.initialize(); }
 
     function onTemporalEvent() as Void {
-        Communications.transmit("status", null, new IAPSStatusListener());
+        var hr = readHrPairs(600);
+        var info = ActivityMonitor.getInfo();
+        var payload = {
+            "boostActivity" => 1,
+            "t" => Time.now().value(),
+            "cum" => (info != null && info.steps != null) ? info.steps : -1,
+            "hr" => hr
+        };
+        Communications.transmit(payload, null, new IAPSStatusListener());
+    }
+
+    function readHrPairs(seconds as Number) as Array {
+        var out = [];
+        var it = ActivityMonitor.getHeartRateHistory(new Time.Duration(seconds), false);
+        if (it == null) { return out; }
+        var sample = it.next();
+        while (sample != null) {
+            var hr = sample.heartRate;
+            if (hr != null && hr != ActivityMonitor.INVALID_HR_SAMPLE && sample.when != null) {
+                out.add([sample.when.value(), hr]);
+                if (out.size() > 20) { out = out.slice(1, null); }
+            }
+            sample = it.next();
+        }
+        return out;
     }
 
     function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void {

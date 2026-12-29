@@ -1,12 +1,65 @@
 import Combine
 @preconcurrency import ConnectIQ
+import CoreFoundation
 import Foundation
 import Swinject
+
+// MARK: - Polar activity transport (display diagnostics only)
+// The Garmin sends its daily step total and overlapping recent HR history, not dose commands.
+// Keep data in memory, separate by device, and never use this feed as a therapy input.
+struct PolarGarminActivity: Equatable, Sendable {
+    struct HeartRateSample: Equatable, Sendable {
+        let timestamp: Date
+        let bpm: Int
+    }
+
+    let timestamp: Date
+    let dailySteps: Int?
+    let heartRates: [HeartRateSample]
+
+    var latestHeartRate: Int? { heartRates.last?.bpm }
+
+    static let freshness: TimeInterval = 12 * 60
+
+    func isFresh(at now: Date) -> Bool {
+        let age = now.timeIntervalSince(timestamp)
+        return age >= -60 && age <= Self.freshness
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+              n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
+    }
+
+    static func decode(_ body: [String: Any], receivedAt now: Date) -> Self? {
+        guard number(body["boostActivity"]) == 1,
+              let seconds = number(body["t"]), seconds > 0,
+              let count = number(body["cum"]), count.rounded() == count,
+              count >= -1, count <= 1_000_000,
+              let rows = body["hr"] as? [[NSNumber]], rows.count <= 20 else { return nil }
+        let time = Date(timeIntervalSince1970: seconds)
+        guard now.timeIntervalSince(time) >= -60,
+              now.timeIntervalSince(time) <= freshness else { return nil }
+        var samples: [TimeInterval: HeartRateSample] = [:]
+        for row in rows {
+            guard row.count == 2,
+                  let t = number(row[0]), let hr = number(row[1]),
+                  t > 0, t <= seconds, seconds - t <= 660,
+                  hr.rounded() == hr, hr > 0, hr <= 300 else { return nil }
+            samples[t] = HeartRateSample(timestamp: Date(timeIntervalSince1970: t), bpm: Int(hr))
+        }
+        let values = samples.values.sorted { $0.timestamp < $1.timestamp }
+        return Self(timestamp: time, dailySteps: count < 0 ? nil : Int(count), heartRates: values)
+    }
+}
+// END Polar activity transport
 
 @MainActor protocol GarminManager: Sendable {
     func selectDevices() async -> [CodableDevice]
     func updateListDevices(devices: [CodableDevice])
     var devices: [CodableDevice] { get }
+    var polarActivity: PolarGarminActivity? { get }
     func sendState(_ data: Data)
     func sendBGTPState(_ data: Data)
     func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?)
@@ -16,6 +69,7 @@ import Swinject
 }
 
 extension GarminManager {
+    var polarActivity: PolarGarminActivity? { nil }
     func sendBGTPState(_ data: Data) {}
     func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?) {}
 }
@@ -42,6 +96,12 @@ final class BaseGarminManager: NSObject, GarminManager {
 
     private var watchfaces: [IQApp] = []
     private var bgtpWatchfaces: [IQApp] = []
+    private var polarActivityByDevice: [UUID: PolarGarminActivity] = [:]
+
+    var polarActivity: PolarGarminActivity? {
+        let now = Date()
+        return polarActivityByDevice.values.filter { $0.isFresh(at: now) }.max { $0.timestamp < $1.timestamp }
+    }
     private var bgtpStateRequest: (@Sendable() async -> Data)?
 
     func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?) {
@@ -60,6 +120,8 @@ final class BaseGarminManager: NSObject, GarminManager {
     private var devicesRaw: [IQDevice] = [] {
         didSet {
             persistedDevices = devicesRaw.map(CodableDevice.init)
+            let selected = Set(persistedDevices.map(\.id))
+            polarActivityByDevice = polarActivityByDevice.filter { selected.contains($0.key) }
             watchfaces = []
             bgtpWatchfaces = []
             devicesRaw.forEach { device in
@@ -260,15 +322,28 @@ extension BaseGarminManager: IQDeviceEventDelegate {
 
 extension BaseGarminManager: IQAppMessageDelegate {
     nonisolated func receivedMessage(_ message: Any, from app: IQApp) {
-        debug(.service, "got message: \(message) from app: \(app.uuid!)")
-        if message as? String == "status" {
-            let appID = app.uuid
-            Task { @MainActor in
-                if appID == Config.bgtpUUID {
-                    if let data = await bgtpStateRequest?() { sendBGTPState(data) }
-                } else if let watchState = await stateRequest?() {
-                    sendState(watchState)
+        guard let appID = app.uuid else { return }
+        let deviceID = app.device?.uuid
+        let isStatus = message as? String == "status"
+        let activity = (message as? [String: Any]).flatMap {
+            PolarGarminActivity.decode($0, receivedAt: Date())
+        }
+        // Never log raw messages: packets may contain personal health data.
+        guard isStatus || activity != nil else { return }
+        Task { @MainActor in
+            if appID == Config.bgtpUUID {
+                guard let deviceID, persistedDevices.contains(where: { $0.id == deviceID }) else { return }
+                if let activity {
+                    // Reject stale/out-of-order and duplicate packets, but still answer the status request.
+                    if polarActivityByDevice[deviceID].map({ activity.timestamp > $0.timestamp }) ?? true {
+                        polarActivityByDevice[deviceID] = activity
+                        debug(.service, "Garmin Polar: activity packet received")
+                    }
                 }
+                // A v1.0.2 activity packet is also a state request. Older v1.0.1 status messages still work.
+                if let data = await bgtpStateRequest?() { sendBGTPState(data) }
+            } else if isStatus, let watchState = await stateRequest?() {
+                sendState(watchState)
             }
         }
     }

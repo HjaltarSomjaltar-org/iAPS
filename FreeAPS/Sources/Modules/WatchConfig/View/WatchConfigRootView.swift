@@ -42,9 +42,27 @@ extension WatchConfig {
                     Text("iAPS Boost Polar · Fenix 7")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if let activity = state.polarActivity {
+                        LabeledContent("Polar activity received", value: activity.timestamp.formatted(date: .omitted, time: .shortened))
+                        LabeledContent("Garmin steps", value: activity.dailySteps.map { String($0) } ?? "--")
+                        LabeledContent("Garmin last HR", value: activity.latestHeartRate.map { "\($0) bpm" } ?? "--")
+                        Text("Connection test only · not used for dosing")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Waiting for Polar activity")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     Button("Add devices") {
                         state.selectGarminDevices()
                     }
+                }
+            }
+            .task {
+                while !Task.isCancelled {
+                    state.refreshPolarActivity()
+                    do { try await Task.sleep(for: .seconds(10)) } catch { break }
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)

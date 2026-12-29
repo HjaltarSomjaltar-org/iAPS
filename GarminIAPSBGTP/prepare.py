@@ -15,7 +15,7 @@ assert app is not None
 assert app.attrib["id"] == "c87388c1f2c74b3baec0ed1d11af74de"
 # Private BGTP beta has its own identity, accepted by the paired BGTP iAPS app.
 app.attrib["id"] = "d9303d24d79f4620b8271a27138950b4"
-app.attrib["version"] = "1.0.1"
+app.attrib["version"] = "1.0.2"
 # Only the requested device. Keep the new BGTP UUID stable.
 products = app.find("iq:products", ns)
 assert products is not None
@@ -33,7 +33,7 @@ def replace_once(path, needle, replacement):
 # First party face UI (no upstream view code copied into the overlay).
 (root / "source/BoostFaceView.mc").write_text((overlay / "BoostFaceView.mc").read_text())
 
-# Replace transport: no Trio/AAPS requests or activity upload, only iAPS display messages.
+# Replace transport: no Trio/AAPS requests; iAPS-only activity telemetry and display messages.
 (root / "source/BgService.mc").write_text((overlay / "BgService.mc").read_text())
 data = root / "source/BoostData.mc"
 replace_once(data, '            Application.Storage.setValue(K_UNITS, data["units"]);\n',

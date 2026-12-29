@@ -30,6 +30,11 @@ extension WatchConfig {
         @Injected() private var garmin: GarminManager!
 
         @Published var devices: [CodableDevice] = []
+        @Published var polarActivity: PolarGarminActivity?
+
+        func refreshPolarActivity() {
+            polarActivity = garmin.polarActivity
+        }
         @Published var selectedAwConfig: AwConfig = .HR
         @Published var displayFatAndProteinOnWatch = false
         @Published var confirmBolusFaster = false
