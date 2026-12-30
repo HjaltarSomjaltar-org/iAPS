@@ -284,37 +284,9 @@ extension Home {
 
         var carbsAndInsulinView: some View {
             HStack {
-                // A temporary ugly(?) workaround for displaying last real IOB and COB computation
+                // Display the last computed IOB (without the COB metric).
                 let opacity: CGFloat = colorScheme == .dark ? 0.2 : 0.2
                 let materialOpacity: CGFloat = colorScheme == .dark ? 0.25 : 0.10
-                // Carbs on Board
-                HStack {
-                    let substance = Double(appUIState.latestCOB ?? 0)
-                    let max = max(Double(state.maxCOB), 1)
-                    let fraction: Double = 1 - (substance / max)
-                    let fill = CGFloat(min(Swift.max(fraction, 0.05), substance > 0 ? 0.92 : 1))
-                    TestTube(
-                        opacity: opacity,
-                        amount: fill,
-                        colourOfSubstance: .loopYellow,
-                        materialOpacity: materialOpacity
-                    )
-                    .frame(width: 12, height: 38)
-                    .offset(y: -5)
-                    HStack(spacing: 0) {
-                        if let cob = appUIState.latestCOB {
-                            Text(Self.numberFormatter.string(from: cob as NSNumber) ?? "0")
-                                .font(.statusFont).bold()
-                            // Display last loop, unless very old
-                        } else {
-                            Text("?").font(.statusFont).bold()
-                        }
-                        Text(NSLocalizedString(" g", comment: "gram of carbs")).font(.statusFont).foregroundStyle(.secondary)
-                    }.offset(y: 5)
-                }
-                // Instead of Spacer
-                Text(" ")
-
                 // Insulin on Board
                 HStack {
                     let substance = Double(appUIState.latestIOB ?? 0)
@@ -330,6 +302,7 @@ extension Home {
                     .frame(width: 12, height: 38)
                     .offset(y: -5)
                     HStack(spacing: 0) {
+                        Text("IOB ").font(.statusFont).foregroundStyle(BGTPPalette.champagne)
                         if let iob = appUIState.latestIOB {
                             Text(
                                 Self.iobFormatter.string(from: iob as NSNumber) ?? "0"
@@ -404,7 +377,7 @@ extension Home {
                 HomeOnBoardCard(
                     content: onBoard,
                     showGlucose: state.homeOnBoardGlucose,
-                    showCOB: state.homeOnBoardCOB,
+                    showCOB: false,
                     openNegativeIOB: { [state] in
                         state.showModal(for: .statistics(period: .days7, tab: .insulin, focus: .negativeIOB))
                     },
@@ -425,7 +398,7 @@ extension Home {
                         showGlucose: state.homeOnBoardGlucose,
                         showCOB: state.homeOnBoardCOB,
                         setShowGlucose: { [state] in state.showOnBoardGlucose($0) },
-                        setShowCOB: { [state] in state.showOnBoardCOB($0) }
+                        setShowCOB: { _ in }
                     )
                 }
                 .addShadows()

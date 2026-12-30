@@ -26,7 +26,7 @@ extension CREditor {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if let autotune = state.autotune, !state.onlyAutotuneBasals {
                     Section(header: Text("Autotune")) {
                         HStack {

@@ -21,7 +21,7 @@ extension ManualTempBasal {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     HStack {
                         Text("Amount")

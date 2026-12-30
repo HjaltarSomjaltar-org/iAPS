@@ -119,7 +119,7 @@ extension NotificationsConfig {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     Toggle("Show glucose on the app badge", isOn: $state.glucoseBadge)
                     Toggle("Always Notify Glucose", isOn: $state.glucoseNotificationsAlways)

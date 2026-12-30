@@ -23,7 +23,7 @@ extension UIUX {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     Text("Main Chart settings").navigationLink(to: .mainChartConfig, from: self)
                 } header: { Text("Main Chart") }

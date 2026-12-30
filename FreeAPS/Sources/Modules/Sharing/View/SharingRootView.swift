@@ -89,7 +89,7 @@ extension Sharing {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 // MARK: Master toggle
 
                 Section {

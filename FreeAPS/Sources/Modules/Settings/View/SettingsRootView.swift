@@ -32,7 +32,7 @@ extension Settings {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     Toggle("Closed loop", isOn: $state.closedLoop)
                         .tint(.green)
@@ -289,8 +289,6 @@ extension Settings {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(BGTPPalette.background)
             .tint(BGTPPalette.champagne)
             .preferredColorScheme(.dark)
             .sheet(isPresented: $showShareSheet) {
@@ -336,7 +334,7 @@ extension Settings {
         }
 
         private var clearView: some View {
-            Form {
+            BGTPForm {
                 Section {
                     List {
                         ForEach(state.entities, id: \.id) { item in

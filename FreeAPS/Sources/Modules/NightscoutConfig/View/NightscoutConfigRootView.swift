@@ -89,7 +89,7 @@ extension NightscoutConfig {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     TextField("URL", text: $state.url)
                         .disableAutocorrection(true)
@@ -318,7 +318,7 @@ extension NightscoutConfig {
 
         var body: some View {
             NavigationStack {
-                Form {
+                BGTPForm {
                     ForEach(Self.entities, id: \.name) { entity in
                         HStack {
                             Text(entity.label)
@@ -351,7 +351,7 @@ extension NightscoutConfig {
 
         var body: some View {
             NavigationStack {
-                Form {
+                BGTPForm {
                     Section {
                         Picker("Upload", selection: $schedule.onWifi.interval) {
                             ForEach(UploadScheduleInterval.wifiCases) { interval in

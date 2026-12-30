@@ -12,7 +12,7 @@ extension AppleHealthKit {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     Toggle("Connect to Apple Health", isOn: $state.useAppleHealth)
                 } footer: {

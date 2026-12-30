@@ -100,7 +100,7 @@ extension Snooze {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     Text(snoozeDescription).lineLimit(nil)
                     snoozePicker

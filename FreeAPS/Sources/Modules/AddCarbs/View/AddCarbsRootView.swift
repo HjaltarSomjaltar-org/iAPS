@@ -203,7 +203,7 @@ extension AddCarbs {
         // MARK: - Main Meal Section
 
         private var mealView: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if let carbsReq = state.carbsRequired,
                    state.carbs < carbsReq
                 {
@@ -467,7 +467,7 @@ extension AddCarbs {
 
             var body: some View {
                 NavigationStack {
-                    Form {
+                    BGTPForm(styledRows: false) {
                         Section("Note") {
                             TextField("Meal", text: $note)
                         }
@@ -866,7 +866,7 @@ extension AddCarbs {
         }
 
         private var presetView: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {} header: { back }
 
                 if !empty {
@@ -1102,7 +1102,7 @@ extension AddCarbs {
         }
 
         private var editView: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     HStack {
                         TextField("", text: $newPreset.dish)
@@ -1152,7 +1152,7 @@ extension AddCarbs {
 
         var body: some View {
             NavigationStack {
-                Form {
+                BGTPForm(styledRows: false) {
                     Section {
                         Picker("Nutrient", selection: $selected) {
                             ForEach(sortedNutrients, id: \.self) { nutrient in

@@ -26,7 +26,7 @@ extension TargetsEditor {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section(header: Text("Schedule")) {
                     list
                     addButton

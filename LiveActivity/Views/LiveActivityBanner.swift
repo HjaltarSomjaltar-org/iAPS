@@ -37,8 +37,9 @@ struct LiveActivityBanner: View {
         .privacySensitive()
         .padding(.vertical, isFullscreen ? 16 : 10)
         .padding(.horizontal, isFullscreen || isSupplementalMedium ? 20 : 15)
-        .foregroundStyle(Color.primary)
-        .background(BackgroundStyle.background.opacity(0.4))
+        .foregroundStyle(Color.white)
+        .background { IAPSBGTPActivitySurface() }
+        .environment(\.colorScheme, .dark)
         .activityBackgroundTint(Color.clear)
     }
 
@@ -48,7 +49,6 @@ struct LiveActivityBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             metricDisplay(value: context.state.iob, unit: "U", color: .insulin)
-            metricDisplay(value: context.state.cob, unit: "g", color: .loopYellow)
         }
     }
 
@@ -56,11 +56,9 @@ struct LiveActivityBanner: View {
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
             GridRow {
                 glucoseDisplay
-                    .gridCellColumns(2)
             }
             GridRow {
                 metricDisplay(value: context.state.iob, unit: "U", color: .insulin)
-                metricDisplay(value: context.state.cob, unit: "g", color: .loopYellow)
             }
         }
     }
@@ -84,6 +82,7 @@ struct LiveActivityBanner: View {
 
     private func metricDisplay(value: String, unit: LocalizedStringKey, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("IOB").font(.caption).foregroundStyle(Color(red: 0.96, green: 0.88, blue: 0.69))
             Text(value)
                 .monospacedDigit()
             Text(unit)
@@ -197,5 +196,38 @@ struct LiveActivityBanner: View {
         } else {
             Text("--")
         }
+    }
+}
+
+
+// iAPS-specific Live Activity surface. No data or update behavior is changed.
+struct IAPSBGTPActivitySurface: View {
+    private let gold = Color(red: 0.77, green: 0.59, blue: 0.29)
+    private let champagne = Color(red: 0.96, green: 0.88, blue: 0.69)
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        shape.fill(LinearGradient(
+            colors: [Color(white: 0.115), .black, Color(white: 0.065)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        ))
+        .overlay {
+            Canvas { context, size in
+                var grain = Path()
+                for y in stride(from: CGFloat(0), to: size.height, by: CGFloat(3)) {
+                    grain.move(to: CGPoint(x: 0, y: y))
+                    grain.addLine(to: CGPoint(x: size.width, y: y + 2))
+                }
+                context.stroke(grain, with: .color(.white.opacity(0.055)), lineWidth: 0.5)
+            }.clipShape(shape)
+        }
+        .overlay {
+            shape.strokeBorder(LinearGradient(
+                colors: [champagne, gold, champagne.opacity(0.65)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ), lineWidth: 1.4)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

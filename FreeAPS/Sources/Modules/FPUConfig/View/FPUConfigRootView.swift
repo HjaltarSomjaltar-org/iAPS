@@ -26,7 +26,7 @@ extension FPUConfig {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section {
                     Toggle("Convert fat and protein into carb equivalents", isOn: $state.fatProteinConversion)
                 } footer: {

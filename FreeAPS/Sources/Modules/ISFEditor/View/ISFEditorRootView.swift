@@ -29,7 +29,7 @@ extension ISFEditor {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if let autotune = state.autotune, let createdAt = autotune.createdAt, !appUIState.settings.onlyAutotuneBasals {
                     Section {
                         HStack {

@@ -59,7 +59,7 @@ extension Bolus {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     if state.waitForSuggestion {
                         Text("Please wait")

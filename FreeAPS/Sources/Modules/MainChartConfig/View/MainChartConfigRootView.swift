@@ -49,7 +49,7 @@ extension MainChartConfig {
 
             let iconHeight: CGFloat = 36
 
-            Form {
+            BGTPForm {
                 Section {
                     HStack {
                         ZStack {
@@ -213,8 +213,7 @@ extension MainChartConfig {
 
                 Section {
                     Toggle("Display Insulin Activity Chart", isOn: $state.showInsulinActivity)
-                    Toggle("Display COB Chart", isOn: $state.showCobChart)
-                    if state.showInsulinActivity || state.showCobChart {
+                    if state.showInsulinActivity {
                         Toggle("Secondary chart backdrop", isOn: $state.secondaryChartBackdrop)
                     }
 
@@ -280,7 +279,7 @@ extension MainChartConfig {
 
          let iconHeight: CGFloat = 40
 
-         Form {
+         BGTPForm {
              Section {
                  HStack {
                      ZStack {
@@ -436,8 +435,7 @@ extension MainChartConfig {
 
              Section {
                  Toggle("Display Insulin Activity Chart", isOn: $state.showInsulinActivity)
-                 Toggle("Display COB Chart", isOn: $state.showCobChart)
-                 if state.showInsulinActivity || state.showCobChart {
+                 if state.showInsulinActivity {
                      Toggle("Secondary chart backdrop", isOn: $state.secondaryChartBackdrop)
                  }
 

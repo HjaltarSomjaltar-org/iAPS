@@ -707,6 +707,5 @@ struct HomeOnBoardMenu: View {
 
     var body: some View {
         Toggle("Glucose", isOn: Binding(get: { [showGlucose] in showGlucose }, set: setShowGlucose))
-        Toggle("Carbs on board", isOn: Binding(get: { [showCOB] in showCOB }, set: setShowCOB))
     }
 }

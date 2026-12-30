@@ -45,7 +45,7 @@ extension Calibrations {
 
         var body: some View {
             GeometryReader { geo in
-                Form {
+                BGTPForm(styledRows: false) {
                     addCalibrationSection()
 
                     Section(header: Text("Info")) {

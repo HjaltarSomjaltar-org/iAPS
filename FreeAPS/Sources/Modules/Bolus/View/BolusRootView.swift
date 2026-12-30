@@ -74,7 +74,7 @@ extension Bolus {
         }
 
         private var cleanBolusView: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if state.meal != nil {
                     Section {
                         mealEntries

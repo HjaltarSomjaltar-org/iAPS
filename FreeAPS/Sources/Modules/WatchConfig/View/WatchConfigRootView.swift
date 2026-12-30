@@ -12,7 +12,7 @@ extension WatchConfig {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 Section(header: Text("Apple Watch")) {
                     Picker(
                         selection: $state.selectedAwConfig,

@@ -24,7 +24,7 @@ extension AddTempTarget {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if !state.presets.isEmpty {
                     Section(header: Text("Presets")) {
                         ForEach(state.presets) { preset in
@@ -124,7 +124,7 @@ extension AddTempTarget {
                 }
             }
             .popover(isPresented: $isPromptPresented) {
-                Form {
+                BGTPForm(styledRows: false) {
                     Section(header: Text("Enter preset name")) {
                         TextField("Name", text: $state.newPresetName)
                         Button {

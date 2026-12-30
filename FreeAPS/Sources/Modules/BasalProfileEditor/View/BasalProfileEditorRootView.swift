@@ -44,7 +44,7 @@ extension BasalProfileEditor {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 if !saveNewConcentration {
                     basalProfileView
                 } else {

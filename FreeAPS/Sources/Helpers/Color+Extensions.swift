@@ -79,9 +79,11 @@ enum BGTPPalette {
     // Visual gradient only. Alarm and statistics thresholds retain their own meaning.
     static func glucose(_ value: Double) -> Color {
         ramp(value, [
-            (40, 255, 65, 56), (70, 255, 158, 44), (100, 92, 245, 35),
-            (130, 41, 211, 136), (160, 32, 180, 229), (190, 38, 139, 255),
-            (250, 96, 111, 240), (400, 140, 113, 237)
+            (40, 255, 65, 56), (54, 255, 85, 48), (70, 255, 145, 35),
+            (80, 225, 205, 35), (90, 155, 238, 45), (100, 0, 255, 0),
+            (120, 44, 235, 100), (140, 28, 220, 160), (160, 28, 203, 212),
+            (180, 40, 175, 250), (220, 66, 130, 255), (260, 88, 102, 246),
+            (300, 125, 110, 255), (350, 120, 96, 240), (400, 112, 80, 232)
         ])
     }
 
@@ -145,13 +147,104 @@ struct BGTPPlate: View {
             .overlay {
                 shape.stroke(
                     LinearGradient(
-                        colors: [BGTPPalette.champagne, BGTPPalette.gold, BGTPPalette.champagne],
+                        colors: [BGTPPalette.champagne, BGTPPalette.gold, Color(red: 0.39, green: 0.26, blue: 0.12), BGTPPalette.champagne],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     ),
                     lineWidth: strong ? 2.4 : 1.5
                 )
             }
+            .overlay {
+                if strong {
+                    BGTPBevel(cut: 9)
+                        .stroke(BGTPPalette.champagne.opacity(0.52), lineWidth: 0.7)
+                        .padding(3)
+                }
+            }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }
+
+
+#if os(iOS)
+struct BGTPScreenBackground: View {
+    var body: some View {
+        BGTPPalette.background
+            .overlay {
+                Canvas { context, size in
+                    var grain = Path()
+                    for y in stride(from: CGFloat(0), to: size.height, by: CGFloat(3)) {
+                        grain.move(to: CGPoint(x: 0, y: y))
+                        grain.addLine(to: CGPoint(x: size.width, y: y + 3))
+                    }
+                    context.stroke(grain, with: .color(.white.opacity(0.045)), lineWidth: 0.5)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+struct BGTPForm<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private let styledRows: Bool
+    private let content: Content
+
+    init(styledRows: Bool = true, @ViewBuilder content: () -> Content) {
+        self.styledRows = styledRows
+        self.content = content()
+    }
+
+    var body: some View {
+        Form {
+            if colorScheme == .dark && styledRows {
+                content
+                    .listRowBackground(BGTPPlate())
+                    .listRowSeparatorTint(BGTPPalette.gold.opacity(0.30))
+            } else {
+                content
+            }
+        }
+        .scrollContentBackground(colorScheme == .dark ? .hidden : .automatic)
+        .bgtpScreenSurface()
+    }
+}
+
+struct BGTPList<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        List {
+            content
+        }
+        .scrollContentBackground(colorScheme == .dark ? .hidden : .automatic)
+        .bgtpScreenSurface()
+    }
+}
+
+private struct BGTPScreenSurface: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.background {
+            if colorScheme == .dark {
+                BGTPScreenBackground()
+            } else {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            }
+        }
+    }
+}
+
+extension View {
+    func bgtpScreenSurface() -> some View {
+        modifier(BGTPScreenSurface())
+    }
+}
+#endif

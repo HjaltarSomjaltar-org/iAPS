@@ -32,7 +32,7 @@ extension Demographics {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     HStack {
                         Picker("Sex", selection: $state.sex) {
@@ -309,7 +309,7 @@ struct ReferenceIntakesSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     Picker("Sex", selection: $sex) {
                         ForEach(Sex.allCases) { sex in

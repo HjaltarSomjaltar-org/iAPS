@@ -17,7 +17,7 @@ extension ContactTrick {
         }
 
         var body: some View {
-            Form {
+            BGTPForm {
                 switch authorization {
                 case .authorized:
                     Section(header: Text("Contacts")) {
@@ -236,7 +236,7 @@ extension ContactTrick {
                     .frame(width: 64, height: 64)
                 }
             }
-            Form {
+            BGTPForm {
                 Section {
                     Toggle("Enabled", isOn: $entry.enabled)
                 }

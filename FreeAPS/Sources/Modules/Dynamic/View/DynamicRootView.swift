@@ -52,7 +52,7 @@ extension Dynamic {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     if state.aisf {
                         Text("Dynamic ISF is disabled while Auto ISF is enabled")

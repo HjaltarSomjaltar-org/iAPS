@@ -29,7 +29,7 @@ extension BoostConfig {
         @State private var confirmResetAutoConfig = false
 
         var body: some View {
-            Form {
+            BGTPForm {
                 if let pending = state.autoConfig.pending {
                     pendingProposal(pending)
                 }

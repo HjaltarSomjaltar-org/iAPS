@@ -81,7 +81,7 @@ extension OverrideProfilesConfig {
         }
 
         var overridesView: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     ForEach(state.profiles, id: \.id) { preset in
                         profilesView(for: preset)
@@ -136,7 +136,7 @@ extension OverrideProfilesConfig {
         }
 
         var newPresetSheet: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section {
                     TextField("Name", text: $newPresetName)
                 } header: { Text("Profile Name").foregroundStyle(.primary) }
@@ -442,7 +442,7 @@ extension OverrideProfilesConfig {
 
         var body: some View {
             NavigationView {
-                Form {
+                BGTPForm(styledRows: false) {
                     Section {
                         HStack {
                             Text("Name").foregroundStyle(.secondary)

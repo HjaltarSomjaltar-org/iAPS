@@ -38,7 +38,7 @@ struct BoostHistoryView: View {
     }
 
     private var list: some View {
-        List {
+        BGTPList {
             Section {
                 if style == .comparison { BoostActorLegend() }
                 Picker("Show", selection: $filter) {
@@ -326,7 +326,7 @@ struct BoostDecisionDetailView: View {
     let style: BoostHistoryStyle
 
     var body: some View {
-        List {
+        BGTPList {
             switch style {
             case .boostOnly:
                 let detail = record.cleanDetail

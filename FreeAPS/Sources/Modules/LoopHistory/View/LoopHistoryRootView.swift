@@ -42,7 +42,7 @@ extension LoopHistory {
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .bgtpScreenSurface()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .navigationBarTitle(NSLocalizedString("Loops", comment: ""))
             .navigationBarTitleDisplayMode(.inline)

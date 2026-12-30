@@ -357,7 +357,7 @@ struct MainChartCanvas: View {
                     Group {
                         Circle().fill(Color.loopYellow).frame(width: 8, height: 8)
                             .padding(.leading, 8)
-                        Text("COB")
+                        Text("Carb forecast")
                             .font(.system(size: 12, weight: .bold)).foregroundColor(.loopYellow)
                     }
                     Group {
@@ -545,8 +545,8 @@ struct MainChartCanvas: View {
                     if data.smooth { unSmoothedGlucoseView }
                     else { connectingGlucoseLinesView }
                     glucoseView
-                    lowGlucoseView
-                    highGlucoseView
+
+
                     if data.chartGlucosePeaks {
                         glucosePeaksView
                     }
@@ -628,39 +628,17 @@ struct MainChartCanvas: View {
         }.frame(maxHeight: 20)
     }
 
-    // The dots follow the Statistics bands (`geom.glucoseBands`): red below low (very low + low),
-    // green in range (low...high, inclusive), orange above high (high + very high).
-
-    private var lowGlucoseView: some View {
-        Path { path in
-            for rect in geom.glucoseDots {
-                if let glucose = rect.glucose, glucose < geom.glucoseBands.low {
-                    path.addEllipse(in: rect.rect)
-                }
-            }
-        }.fill(Color.red)
-    }
-
+    // Display gradient; statistics and clinical thresholds are unchanged.
     private var glucoseView: some View {
         Canvas { context, _ in
             for point in geom.glucoseDots {
-                if let glucose = point.glucose, glucose >= geom.glucoseBands.low, glucose <= geom.glucoseBands.high {
+                if let glucose = point.glucose {
                     context.fill(Path(ellipseIn: point.rect), with: .color(BGTPPalette.glucose(Double(glucose))))
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    private var highGlucoseView: some View {
-        Path { path in
-            for rect in geom.glucoseDots {
-                if let glucose = rect.glucose, glucose > geom.glucoseBands.high {
-                    path.addEllipse(in: rect.rect)
-                }
-            }
-        }.fill(.orange)
     }
 
     private var glucosePeaksView: some View {
@@ -692,31 +670,15 @@ struct MainChartCanvas: View {
                     .compositingGroup()
                 )
 
-                // the dots' rule (the Statistics bands)
-                let fillColour = {
-                    if peak.glucose < geom.glucoseBands.low {
-                        return Color.peakRed
-                    }
-                    if peak.glucose > geom.glucoseBands.high {
-                        return Color.peakOrange
-                    }
-                    return Color.peakGreen
-                }()
+                let peakColor = BGTPPalette.glucose(Double(peak.glucose))
 
                 ZStack {
                     Text(peak.text)
                         .font(geom.peaksFont)
                         .padding(.horizontal, ChartConfig.peakHorizontalPadding)
                         .padding(.vertical, ChartConfig.peakVerticalPadding)
-                        .background(
-                            RoundedRectangle(cornerRadius: ChartConfig.peakCornerRadius)
-                                .fill(fillColour)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 2)
-                                .stroke(Color.primary, lineWidth: 0.5)
-                                .opacity(0.9)
-                        )
+                        .foregroundStyle(peakColor)
+                        .background { BGTPPlate() }
                 }
                 .position(CGPoint(x: peak.textRect.midX, y: peak.textRect.midY))
             }

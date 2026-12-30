@@ -1413,7 +1413,7 @@ extension Home.StateModel {
         data.displayYgridLines = settings.yGridLines
         data.thresholdLines = settings.rulerMarks
         data.showInsulinActivity = settings.showInsulinActivity
-        data.showCobChart = settings.showCobChart
+        data.showCobChart = false // BGTP display only; carb computations remain unchanged.
         data.secondaryChartBackdrop = settings.secondaryChartBackdrop
         data.inRangeAreaFill = settings.inRangeAreaFill
         data.chartGlucosePeaks = settings.chartGlucosePeaks

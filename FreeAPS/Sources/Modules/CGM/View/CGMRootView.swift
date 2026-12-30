@@ -76,7 +76,7 @@ extension CGM {
             let cgmInfo = appUIState.cgmInfo
             let cgmStatus = appUIState.cgmStatus
             NavigationView {
-                Form {
+                BGTPForm {
                     if let cgmInfo = cgmInfo, cgmInfo.isOnboarded, !cgmInfo.pumpIsCgm
                     {
                         Section(header: Text("Active CGM")) {

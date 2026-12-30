@@ -15,7 +15,7 @@ extension PumpConfig {
 
         var body: some View {
             NavigationView {
-                Form {
+                BGTPForm {
                     if let pumpInfo = appUIState.pumpInfo {
                         if pumpInfo.isOnboarded {
                             Section(header: Text("Model")) {

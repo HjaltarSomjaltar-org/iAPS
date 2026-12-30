@@ -65,7 +65,7 @@ struct LiveActivityChart: View {
         .foregroundStyle(.white)
         .privacySensitive()
         .padding(0)
-        .background(Color.black.opacity(0.6))
+        .background { IAPSBGTPActivitySurface() }
         .activityBackgroundTint(Color.clear)
     }
 
@@ -344,6 +344,7 @@ struct LiveActivityChart: View {
         Grid(horizontalSpacing: 0) {
             GridRow {
                 HStack(spacing: 0.5) {
+                    Text("IOB").font(.caption2).foregroundStyle(Color(red: 0.96, green: 0.88, blue: 0.69))
                     Text(context.state.iob)
                         .font(.system(size: 20))
                         .foregroundStyle(Color(.insulin))
@@ -355,16 +356,6 @@ struct LiveActivityChart: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 0.5) {
-                    Text(context.state.cob)
-                        .foregroundStyle(Color(.loopYellow))
-                    Text("g")
-                        .foregroundStyle(Color(.loopYellow))
-                }
-                .font(.system(size: 20))
-                .fontWidth(.condensed)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .frame(width: dropWidth)
@@ -394,6 +385,7 @@ struct LiveActivityChart: View {
     private var chartInlineMetrics: some View {
         VStack(alignment: .trailing, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 0.5) {
+                Text("IOB").font(.caption2).foregroundStyle(Color(red: 0.96, green: 0.88, blue: 0.69))
                 Text(context.state.iob)
                     .foregroundStyle(Color(.insulin))
                 Text("U")
@@ -401,13 +393,6 @@ struct LiveActivityChart: View {
                     .foregroundStyle(Color(.insulin))
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 0.5) {
-                Text(context.state.cob)
-                    .foregroundStyle(Color(.loopYellow))
-                Text("g")
-                    .font(.caption)
-                    .foregroundStyle(Color(.loopYellow))
-            }
         }
         .font(.system(size: 16))
         .fontWidth(.condensed)

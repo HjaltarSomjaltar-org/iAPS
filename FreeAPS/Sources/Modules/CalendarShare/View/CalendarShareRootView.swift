@@ -15,7 +15,7 @@ extension CalendarShare {
 
         var body: some View {
             NavigationView {
-                Form {
+                BGTPForm {
                     Section {
                         Toggle("Create Events in Calendar", isOn: $state.createCalendarEvents)
                         if state.calendarIDs.isNotEmpty {

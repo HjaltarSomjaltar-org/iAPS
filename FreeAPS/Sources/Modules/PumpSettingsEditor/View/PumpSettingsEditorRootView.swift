@@ -23,7 +23,7 @@ extension PumpSettingsEditor {
         }
 
         var body: some View {
-            Form {
+            BGTPForm(styledRows: false) {
                 Section(
                     header: Text("Delivery limits"),
                     footer: Text(

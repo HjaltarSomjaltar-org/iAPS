@@ -98,7 +98,7 @@ extension DataTable {
                 .pickerStyle(SegmentedPickerStyle())
                 .padding(.horizontal)
 
-                Form {
+                BGTPForm(styledRows: false) {
                     switch state.mode {
                     case .treatments:
                         treatmentsList
@@ -343,7 +343,7 @@ extension DataTable {
         var addGlucoseView: some View {
             NavigationView {
                 VStack {
-                    Form {
+                    BGTPForm(styledRows: false) {
                         Section {
                             HStack {
                                 Text("New Glucose")
@@ -579,7 +579,7 @@ extension DataTable {
         var addExternalInsulinView: some View {
             NavigationView {
                 VStack {
-                    Form {
+                    BGTPForm(styledRows: false) {
                         Section {
                             HStack {
                                 Text("Amount")
@@ -711,7 +711,7 @@ extension DataTable {
                     label: { Text("Cancel") }.frame(maxWidth: .infinity, alignment: .trailing)
                         .tint(.blue).buttonStyle(.borderless).padding(.top, 20).padding(.trailing, 20).padding(.bottom, 10)
                         .background(Color(.systemGroupedBackground))
-                    Form {
+                    BGTPForm(styledRows: false) {
                         Section {
                             TextField(
                                 "Meal",

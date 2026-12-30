@@ -26,7 +26,13 @@ struct StatsCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 15))
+        .background {
+            if colorScheme == .dark {
+                BGTPPlate(strong: true)
+            } else {
+                RoundedRectangle(cornerRadius: 15).fill(Color(.secondarySystemGroupedBackground))
+            }
+        }
         .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.18), radius: 1.25, y: 1)
     }
 }
@@ -564,7 +570,7 @@ extension View {
 
     /// A Statistics page: the grouped background, text sizes up to xxLarge, `title` inline in the bar.
     func statsPage(title: String) -> some View {
-        background(Color(.systemGroupedBackground).ignoresSafeArea())
+        bgtpScreenSurface()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
