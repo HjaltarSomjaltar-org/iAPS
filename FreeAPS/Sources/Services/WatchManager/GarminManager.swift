@@ -53,6 +53,73 @@ struct PolarGarminActivity: Equatable, Sendable {
         return Self(timestamp: time, dailySteps: count < 0 ? nil : Int(count), heartRates: values)
     }
 }
+// A per-device, read-only activity history. A missing counter, a long gap,
+// a reset or a day boundary starts a new step run; no missing interval is zero-filled.
+struct PolarGarminActivityHistory: Sendable {
+    private struct StepInterval: Sendable {
+        let start: Date
+        let end: Date
+        let count: Int
+    }
+
+    private(set) var latest: PolarGarminActivity?
+    private var hrByTime: [Date: PolarGarminActivity.HeartRateSample] = [:]
+    private var steps: [StepInterval] = []
+    private var runStart: Date?
+    private static let maxGap: TimeInterval = 12 * 60
+    private static let historyWindow: TimeInterval = 2 * 60 * 60
+
+    @discardableResult
+    mutating func ingest(_ packet: PolarGarminActivity, at now: Date, calendar: Calendar = .current) -> Bool {
+        guard packet.isFresh(at: now), latest.map({ packet.timestamp > $0.timestamp }) ?? true else { return false }
+        if let prior = latest, let old = prior.dailySteps, let new = packet.dailySteps,
+           new >= old, packet.timestamp.timeIntervalSince(prior.timestamp) <= Self.maxGap,
+           calendar.isDate(prior.timestamp, inSameDayAs: packet.timestamp)
+        {
+            if runStart == nil { runStart = prior.timestamp }
+            steps.append(StepInterval(start: prior.timestamp, end: packet.timestamp, count: new - old))
+        } else {
+            steps.removeAll()
+            runStart = packet.dailySteps == nil ? nil : packet.timestamp
+        }
+        for sample in packet.heartRates { hrByTime[sample.timestamp] = sample }
+        let cutoff = now.addingTimeInterval(-Self.historyWindow)
+        hrByTime = hrByTime.filter { $0.key >= cutoff }
+        steps.removeAll { $0.end < cutoff }
+        latest = packet
+        return true
+    }
+
+    func freshActivity(at now: Date, calendar: Calendar = .current) -> PolarGarminActivity? {
+        guard let latest, latest.isFresh(at: now) else { return nil }
+        let freshHR = hrByTime.values.filter {
+            let age = now.timeIntervalSince($0.timestamp)
+            return age >= 0 && age <= PolarGarminActivity.freshness
+        }.sorted { $0.timestamp < $1.timestamp }
+        return PolarGarminActivity(
+            timestamp: latest.timestamp,
+            dailySteps: calendar.isDate(latest.timestamp, inSameDayAs: now) ? latest.dailySteps : nil,
+            heartRates: freshHR
+        )
+    }
+
+    // Display estimate for a complete 60-minute interval ending at the last
+    // counter reading. Require a fresh HR sample as evidence the watch is worn.
+    func stepsLastHour(at now: Date, calendar: Calendar = .current) -> Int? {
+        guard let activity = freshActivity(at: now, calendar: calendar),
+              activity.dailySteps != nil, activity.latestHeartRate != nil,
+              let runStart else { return nil }
+        let end = activity.timestamp
+        let start = end.addingTimeInterval(-3600)
+        guard end <= now, runStart <= start else { return nil }
+        let sum = steps.reduce(0.0) { total, interval in
+            let duration = interval.end.timeIntervalSince(interval.start)
+            let overlap = min(end, interval.end).timeIntervalSince(max(start, interval.start))
+            return total + Double(interval.count) * max(0, overlap) / duration
+        }
+        return Int(sum.rounded())
+    }
+}
 // END Polar activity transport
 
 @MainActor protocol GarminManager: Sendable {
@@ -60,6 +127,7 @@ struct PolarGarminActivity: Equatable, Sendable {
     func updateListDevices(devices: [CodableDevice])
     var devices: [CodableDevice] { get }
     var polarActivity: PolarGarminActivity? { get }
+    var polarStepsLastHour: Int? { get }
     func sendState(_ data: Data)
     func sendBGTPState(_ data: Data)
     func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?)
@@ -70,6 +138,7 @@ struct PolarGarminActivity: Equatable, Sendable {
 
 extension GarminManager {
     var polarActivity: PolarGarminActivity? { nil }
+    var polarStepsLastHour: Int? { nil }
     func sendBGTPState(_ data: Data) {}
     func setBGTPStateRequest(_ req: (@Sendable() async -> Data)?) {}
 }
@@ -96,11 +165,22 @@ final class BaseGarminManager: NSObject, GarminManager {
 
     private var watchfaces: [IQApp] = []
     private var bgtpWatchfaces: [IQApp] = []
-    private var polarActivityByDevice: [UUID: PolarGarminActivity] = [:]
+    private var polarActivityByDevice: [UUID: PolarGarminActivityHistory] = [:]
+    private var lastPolarRequest: [UUID: Date] = [:]
+
+    private func freshestPolarHistory(at now: Date) -> PolarGarminActivityHistory? {
+        polarActivityByDevice.values.filter { $0.latest?.isFresh(at: now) == true }
+            .max { ($0.latest?.timestamp ?? .distantPast) < ($1.latest?.timestamp ?? .distantPast) }
+    }
 
     var polarActivity: PolarGarminActivity? {
         let now = Date()
-        return polarActivityByDevice.values.filter { $0.isFresh(at: now) }.max { $0.timestamp < $1.timestamp }
+        return freshestPolarHistory(at: now)?.freshActivity(at: now)
+    }
+
+    var polarStepsLastHour: Int? {
+        let now = Date()
+        return freshestPolarHistory(at: now)?.stepsLastHour(at: now)
     }
     private var bgtpStateRequest: (@Sendable() async -> Data)?
 
@@ -122,6 +202,7 @@ final class BaseGarminManager: NSObject, GarminManager {
             persistedDevices = devicesRaw.map(CodableDevice.init)
             let selected = Set(persistedDevices.map(\.id))
             polarActivityByDevice = polarActivityByDevice.filter { selected.contains($0.key) }
+            lastPolarRequest = lastPolarRequest.filter { selected.contains($0.key) }
             watchfaces = []
             bgtpWatchfaces = []
             devicesRaw.forEach { device in
@@ -187,46 +268,58 @@ final class BaseGarminManager: NSObject, GarminManager {
             .store(in: lifetime)
     }
 
-    private func subscribeState() {
-        func sendToWatchface(state: NSDictionary, apps: [IQApp]) {
-            let connectIQ = self.connectIQ
-            // NSDictionary is non-Sendable Foundation type;
-            // if ConnectIQ delivers these callbacks on main and doesn't share `state` concurrently, capturing it into the @Sendable callback is safe.
-            nonisolated(unsafe) let state = state
-            apps.forEach { app in
-                connectIQ?.getAppStatus(app) { status in
-                    guard status?.isInstalled ?? false else {
-                        debug(.service, "Garmin: watchface app not installed")
-                        return
-                    }
-                    debug(.service, "Garmin: sending message to watchface")
-
-                    connectIQ?.sendMessage(state, to: app, progress: { _, _ in
-                        // debug(.service, "Garmin: sending progress: \(Int(Double(sent) / Double(all) * 100)) %")
-                    }, completion: { result in
-                        if result == .success {
-                            debug(.service, "Garmin: message sent")
-                        } else {
-                            debug(.service, "Garmin: message failed")
-                        }
-                    })
+    private func sendToWatchface(state: NSDictionary, apps: [IQApp]) {
+        let connectIQ = self.connectIQ
+        // NSDictionary is non-Sendable Foundation type;
+        // if ConnectIQ delivers these callbacks on main and doesn't share `state` concurrently, capturing it into the @Sendable callback is safe.
+        nonisolated(unsafe) let state = state
+        apps.forEach { app in
+            connectIQ?.getAppStatus(app) { status in
+                guard status?.isInstalled ?? false else {
+                    debug(.service, "Garmin: watchface app not installed")
+                    return
                 }
+                debug(.service, "Garmin: sending message to watchface")
+
+                connectIQ?.sendMessage(state, to: app, progress: { _, _ in
+                    // debug(.service, "Garmin: sending progress: \(Int(Double(sent) / Double(all) * 100)) %")
+                }, completion: { result in
+                    if result == .success {
+                        debug(.service, "Garmin: message sent")
+                    } else {
+                        debug(.service, "Garmin: message failed")
+                    }
+                })
             }
         }
+    }
 
+    private func subscribeState() {
         stateSubject
             .throttle(for: .seconds(10), scheduler: DispatchQueue.main, latest: true)
             .sink { state in
-                sendToWatchface(state: state, apps: self.watchfaces)
+                self.sendToWatchface(state: state, apps: self.watchfaces)
             }
             .store(in: lifetime)
 
         bgtpStateSubject
             .throttle(for: .seconds(10), scheduler: DispatchQueue.main, latest: true)
             .sink { state in
-                sendToWatchface(state: state, apps: self.bgtpWatchfaces)
+                self.sendToWatchface(state: state, apps: self.bgtpWatchfaces)
             }
             .store(in: lifetime)
+    }
+
+    // Reply only to the requesting/connected Polar device, not all watches.
+    private func requestPolarState(for deviceID: UUID) async {
+        guard persistedDevices.contains(where: { $0.id == deviceID }), let request = bgtpStateRequest else { return }
+        let now = Date()
+        if let last = lastPolarRequest[deviceID], now.timeIntervalSince(last) < 10 { return }
+        lastPolarRequest[deviceID] = now
+        let data = await request()
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? NSDictionary else { return }
+        let apps = bgtpWatchfaces.filter { $0.device?.uuid == deviceID }
+        sendToWatchface(state: object, apps: apps)
     }
 
     private func parseDevicesFor(url: URL) {
@@ -300,7 +393,8 @@ extension BaseGarminManager: IQUIOverrideDelegate {
 
 extension BaseGarminManager: IQDeviceEventDelegate {
     nonisolated func deviceStatusChanged(_ device: IQDevice, status: IQDeviceStatus) {
-        let uuidForLog = String(describing: device.uuid)
+        let deviceID: UUID? = device.uuid
+        let uuidForLog = String(describing: deviceID)
         Task { @MainActor in
             switch status {
             case .invalidDevice:
@@ -313,6 +407,7 @@ extension BaseGarminManager: IQDeviceEventDelegate {
                 debug(.service, "Garmin: notConnected, Device: \(uuidForLog)")
             case .connected:
                 debug(.service, "Garmin: connected, Device: \(uuidForLog)")
+                if let deviceID { await requestPolarState(for: deviceID) }
             @unknown default:
                 debug(.service, "Garmin: unknown state, Device: \(uuidForLog)")
             }
@@ -335,13 +430,14 @@ extension BaseGarminManager: IQAppMessageDelegate {
                 guard let deviceID, persistedDevices.contains(where: { $0.id == deviceID }) else { return }
                 if let activity {
                     // Reject stale/out-of-order and duplicate packets, but still answer the status request.
-                    if polarActivityByDevice[deviceID].map({ activity.timestamp > $0.timestamp }) ?? true {
-                        polarActivityByDevice[deviceID] = activity
+                    var history = polarActivityByDevice[deviceID] ?? PolarGarminActivityHistory()
+                    if history.ingest(activity, at: Date()) {
+                        polarActivityByDevice[deviceID] = history
                         debug(.service, "Garmin Polar: activity packet received")
                     }
                 }
                 // A v1.0.2 activity packet is also a state request. Older v1.0.1 status messages still work.
-                if let data = await bgtpStateRequest?() { sendBGTPState(data) }
+                await requestPolarState(for: deviceID)
             } else if isStatus, let watchState = await stateRequest?() {
                 sendState(watchState)
             }

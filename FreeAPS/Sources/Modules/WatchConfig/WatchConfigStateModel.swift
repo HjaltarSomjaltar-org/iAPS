@@ -31,9 +31,11 @@ extension WatchConfig {
 
         @Published var devices: [CodableDevice] = []
         @Published var polarActivity: PolarGarminActivity?
+        @Published var polarStepsLastHour: Int?
 
         func refreshPolarActivity() {
             polarActivity = garmin.polarActivity
+            polarStepsLastHour = garmin.polarStepsLastHour
         }
         @Published var selectedAwConfig: AwConfig = .HR
         @Published var displayFatAndProteinOnWatch = false

@@ -122,7 +122,7 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
         })
 
         await garmin.setBGTPStateRequest({ [weak self] in
-            await self?.cachedBGTPData ?? Data()
+            await self?.freshPolarState() ?? Data()
         })
         await configureState()
     }
@@ -265,6 +265,14 @@ actor BaseWatchManager: WatchManager, LifetimeOwner, AppService {
         self.cachedBGTPData = await makeBGTPState(readings: readings)
 
         await self.sendState()
+    }
+
+    // A watch request/reconnect must receive a newly evaluated display packet:
+    // pump temp expiry and Boost freshness are not properties of the cached JSON.
+    private func freshPolarState() async -> Data {
+        guard settings != nil else { return Data() }
+        let readings = await coreDataStorage.fetchGlucose(interval: DateFilter.twoHours.startDate)
+        return await makeBGTPState(readings: readings)
     }
 
     private func bgtpDirection(_ direction: String?) -> String {

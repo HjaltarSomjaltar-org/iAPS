@@ -26,3 +26,42 @@ var badMarker = packet()
 badMarker["boostActivity"] = true
 expect(PolarGarminActivity.decode(badMarker, receivedAt: now) == nil, "Reject false protocol marker types")
 print("Polar Garmin packet validation passed")
+
+// Per-device rolling history and freshness: gap/reset/unread are unknown, not zero.
+var calendar = Calendar(identifier: .gregorian)
+calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+let noon = calendar.startOfDay(for: now).addingTimeInterval(12 * 3600)
+let start = noon.addingTimeInterval(-3600)
+func reading(_ time: Date, _ count: Int, worn: Bool = true) -> PolarGarminActivity {
+    let epoch = time.timeIntervalSince1970
+    let rows: [[NSNumber]] = worn ? [[NSNumber(value: epoch - 20), NSNumber(value: 80)]] : []
+    return PolarGarminActivity.decode(packet(epoch, count, rows), receivedAt: time)!
+}
+var store = PolarGarminActivityHistory()
+for index in 0...12 {
+    let time = start.addingTimeInterval(Double(index * 300))
+    expect(store.ingest(reading(time, 1000 + index * 100), at: time, calendar: calendar), "Ordered activity")
+    if index < 12 {
+        expect(store.stepsLastHour(at: time, calendar: calendar) == nil, "Partial interval unknown")
+    }
+}
+expect(store.stepsLastHour(at: noon, calendar: calendar) == 1200, "Complete hour")
+expect(store.freshActivity(at: noon, calendar: calendar)?.latestHeartRate == 80, "Fresh HR")
+expect(!store.ingest(reading(noon, 9999), at: noon, calendar: calendar), "Duplicate rejected")
+expect(store.freshActivity(at: noon, calendar: calendar)?.dailySteps == 2200, "Duplicate does not replace")
+var other = PolarGarminActivityHistory()
+expect(other.stepsLastHour(at: noon, calendar: calendar) == nil, "Devices independent")
+let gap = noon.addingTimeInterval(13 * 60)
+expect(store.freshActivity(at: gap, calendar: calendar) == nil, "Stale packet hidden")
+expect(store.ingest(reading(gap, 2400, worn: false), at: gap, calendar: calendar), "Gap accepted as new run")
+expect(store.stepsLastHour(at: gap, calendar: calendar) == nil, "Gap not zero-filled")
+expect(store.freshActivity(at: gap, calendar: calendar)?.latestHeartRate == nil, "Stale HR hidden")
+let reset = gap.addingTimeInterval(300)
+expect(store.ingest(reading(reset, 10), at: reset, calendar: calendar), "Counter reset accepted")
+expect(store.stepsLastHour(at: reset, calendar: calendar) == nil, "Reset starts new run")
+let midnight = calendar.startOfDay(for: noon).addingTimeInterval(86400)
+expect(other.ingest(reading(midnight.addingTimeInterval(-60), 10000), at: midnight.addingTimeInterval(-60), calendar: calendar), "Prior day")
+expect(other.freshActivity(at: midnight, calendar: calendar)?.dailySteps == nil, "Yesterday is not today's steps")
+expect(other.ingest(reading(midnight, 0), at: midnight, calendar: calendar), "New day")
+expect(other.stepsLastHour(at: midnight, calendar: calendar) == nil, "Midnight resets interval coverage")
+print("Polar Garmin activity history passed")

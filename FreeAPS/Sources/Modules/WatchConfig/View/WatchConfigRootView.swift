@@ -44,9 +44,13 @@ extension WatchConfig {
                         .foregroundStyle(.secondary)
                     if let activity = state.polarActivity {
                         LabeledContent("Polar activity received", value: activity.timestamp.formatted(date: .omitted, time: .shortened))
-                        LabeledContent("Garmin steps", value: activity.dailySteps.map { String($0) } ?? "--")
+                        LabeledContent("Garmin steps today", value: activity.dailySteps.map { String($0) } ?? "--")
+                        LabeledContent("Garmin steps last 60 min (est.)", value: state.polarStepsLastHour.map { String($0) } ?? "--")
                         LabeledContent("Garmin last HR", value: activity.latestHeartRate.map { "\($0) bpm" } ?? "--")
-                        Text("Connection test only · not used for dosing")
+                        if let sample = activity.heartRates.last {
+                            LabeledContent("HR measured", value: sample.timestamp.formatted(date: .omitted, time: .shortened))
+                        }
+                        Text("Garmin activity · display only, not used for dosing")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
